@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import asdict
 from typing import Any
 
 from azure.search.documents.indexes.models import (
@@ -56,6 +57,19 @@ class AzureSearchIndex:
             SimpleField(name="page_end", type=SearchFieldDataType.Int32, filterable=True),
             SimpleField(name="source_url", type=SearchFieldDataType.String),
             SimpleField(name="ordinal", type=SearchFieldDataType.Int32, sortable=True),
+            SearchField(
+                name="images",
+                type=SearchFieldDataType.Collection(SearchFieldDataType.ComplexType),
+                fields=[
+                    SimpleField(name="figure_id", type=SearchFieldDataType.String),
+                    SearchableField(name="caption", type=SearchFieldDataType.String),
+                    SearchField(
+                        name="page_numbers",
+                        type=SearchFieldDataType.Collection(SearchFieldDataType.Int32),
+                    ),
+                    SimpleField(name="image_url", type=SearchFieldDataType.String),
+                ],
+            ),
         ]
         vector_search = VectorSearch(
             algorithms=[HnswAlgorithmConfiguration(name="manual-hnsw")],
@@ -92,6 +106,10 @@ class AzureSearchIndex:
                 "page_end": chunk.page_end,
                 "source_url": chunk.source_url,
                 "ordinal": chunk.ordinal,
+                "images": [
+                    {**asdict(image), "page_numbers": list(image.page_numbers)}
+                    for image in chunk.images
+                ],
             }
             for chunk in chunks
         ]
@@ -124,6 +142,7 @@ class AzureSearchIndex:
                 "page_start",
                 "page_end",
                 "source_url",
+                "images",
             ],
             top=top,
         )

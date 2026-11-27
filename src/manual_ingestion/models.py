@@ -18,12 +18,29 @@ class ExtractedParagraph:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtractedFigure:
+    figure_id: str
+    caption: str
+    page_numbers: tuple[int, ...]
+    image_bytes: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class FigureReference:
+    figure_id: str
+    caption: str
+    page_numbers: tuple[int, ...]
+    image_url: str
+
+
+@dataclass(frozen=True, slots=True)
 class ExtractedDocument:
     document_id: str
     title: str
     source_name: str
     source_url: str
     paragraphs: tuple[ExtractedParagraph, ...]
+    figures: tuple[ExtractedFigure, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +55,7 @@ class SearchChunk:
     source_url: str
     ordinal: int
     content_vector: tuple[float, ...] = field(default_factory=tuple)
+    images: tuple[FigureReference, ...] = ()
 
     def with_vector(self, vector: list[float]) -> SearchChunk:
         return SearchChunk(
@@ -51,6 +69,7 @@ class SearchChunk:
             source_url=self.source_url,
             ordinal=self.ordinal,
             content_vector=tuple(vector),
+            images=self.images,
         )
 
 
@@ -60,3 +79,4 @@ class IngestionSummary:
     source_url: str
     chunks_indexed: int
     stale_chunks_removed: int
+    figures_indexed: int = 0

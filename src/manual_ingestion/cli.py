@@ -8,6 +8,8 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from manual_ingestion.config import AppConfig
 from manual_ingestion.services import build_services
 
@@ -40,6 +42,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     try:
+        load_dotenv(dotenv_path=Path.cwd() / ".env", override=False, encoding="utf-8-sig")
         services = build_services(AppConfig.from_env())
         if args.command == "ingest":
             summary = services.ingestion.ingest(args.pdf)
@@ -53,6 +56,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "title": match.get("title"),
                         "page_start": match.get("page_start"),
                         "source_url": match.get("source_url"),
+                        "images": match.get("images") or [],
                     }
                     for match in matches
                 ]

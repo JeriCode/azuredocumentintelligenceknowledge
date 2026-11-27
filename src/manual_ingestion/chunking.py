@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from hashlib import sha256
 
-from manual_ingestion.models import ExtractedDocument, ExtractedParagraph, SearchChunk
+from manual_ingestion.models import (
+    ExtractedDocument,
+    ExtractedParagraph,
+    FigureReference,
+    SearchChunk,
+)
 
 
 def _chunk_id(document_id: str, ordinal: int, content: str) -> str:
@@ -15,6 +20,7 @@ def chunk_document(
     *,
     max_characters: int,
     overlap_characters: int,
+    figures: tuple[FigureReference, ...] = (),
 ) -> list[SearchChunk]:
     if max_characters <= 0:
         raise ValueError("max_characters must be greater than zero")
@@ -81,4 +87,29 @@ def chunk_document(
         buffer_length += len(text) + (2 if len(buffer) > 1 else 0)
 
     flush()
+    for figure in figures:
+        if not figure.page_numbers:
+            raise ValueError(f"Figure {figure.figure_id!r} has no page numbers")
+        description = figure.caption or f"Figure {figure.figure_id} from {document.title}"
+        context = "\n\n".join(
+            paragraph.text
+            for paragraph in document.paragraphs
+            if paragraph.page_number in figure.page_numbers
+        )
+        content = f"{description}\n\n{context}"[:max_characters].strip()
+        ordinal = len(chunks)
+        chunks.append(
+            SearchChunk(
+                chunk_id=_chunk_id(document.document_id, ordinal, content),
+                document_id=document.document_id,
+                title=document.title,
+                content=content,
+                section_path=(),
+                page_start=min(figure.page_numbers),
+                page_end=max(figure.page_numbers),
+                source_url=document.source_url,
+                ordinal=ordinal,
+                images=(figure,),
+            )
+        )
     return chunks

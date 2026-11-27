@@ -12,6 +12,8 @@ class BlobStorage(Protocol):
 
     def create_read_url(self, path: Path, document_id: str) -> str: ...
 
+    def upload_figure(self, document_id: str, figure_id: str, image_bytes: bytes) -> str: ...
+
 
 class DocumentExtractor(Protocol):
     def extract(

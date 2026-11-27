@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from azure.storage.blob import BlobSasPermissions, generate_blob_sas
+from azure.storage.blob import BlobSasPermissions, ContentSettings, generate_blob_sas
 
 
 class AzureBlobStorage:
@@ -50,3 +51,20 @@ class AzureBlobStorage:
             protocol="https",
         )
         return f"{blob_client.url}?{sas_token}"
+
+    def upload_figure(self, document_id: str, figure_id: str, image_bytes: bytes) -> str:
+        if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError(f"Figure {figure_id!r} did not contain a PNG image")
+        # Content addressing keeps existing references valid while a manual is re-ingested.
+        digest = sha256(image_bytes).hexdigest()
+        blob_client = self._service_client.get_blob_client(
+            container=self._container_name,
+            blob=f"{document_id}/figures/{digest}.png",
+        )
+        blob_client.upload_blob(
+            image_bytes,
+            overwrite=True,
+            content_settings=ContentSettings(content_type="image/png"),
+            metadata={"document_id": document_id},
+        )
+        return blob_client.url

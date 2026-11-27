@@ -11,7 +11,12 @@ from manual_ingestion.adapters.interfaces import (
     SearchIndex,
 )
 from manual_ingestion.chunking import chunk_document
-from manual_ingestion.models import IngestionSummary, SearchChunk, stable_document_id
+from manual_ingestion.models import (
+    FigureReference,
+    IngestionSummary,
+    SearchChunk,
+    stable_document_id,
+)
 
 
 class IngestionError(RuntimeError):
@@ -50,10 +55,22 @@ class ManualIngestionService:
             source_url,
             analysis_url,
         )
+        figures = tuple(
+            FigureReference(
+                figure_id=figure.figure_id,
+                caption=figure.caption,
+                page_numbers=figure.page_numbers,
+                image_url=self._blob_storage.upload_figure(
+                    document_id, figure.figure_id, figure.image_bytes
+                ),
+            )
+            for figure in document.figures
+        )
         chunks = chunk_document(
             document,
             max_characters=self._chunk_size,
             overlap_characters=self._chunk_overlap,
+            figures=figures,
         )
         if not chunks:
             raise IngestionError("The extracted PDF did not contain indexable text")
@@ -70,6 +87,7 @@ class ManualIngestionService:
             source_url=source_url,
             chunks_indexed=len(embedded_chunks),
             stale_chunks_removed=stale_chunks_removed,
+            figures_indexed=len(figures),
         )
 
     def _embed_chunks(self, chunks: Sequence[SearchChunk]) -> list[SearchChunk]:
